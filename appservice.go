@@ -16,6 +16,7 @@ type AppService struct {
 	window             *application.WebviewWindow
 	files              *fileStore
 	recent             *recentFileStore
+	settings           *settingsStore
 	ready              atomic.Bool
 	allowClose         atomic.Bool
 	launchMu           sync.Mutex
@@ -106,6 +107,10 @@ func (s *AppService) ForgetRecentFile(id string) (RecentFileList, error) {
 	return s.recent.remove(id)
 }
 
+func (s *AppService) SetRecentFilePinned(id string, pinned bool) (RecentFileList, error) {
+	return s.recent.setPinned(id, pinned)
+}
+
 func (s *AppService) Reload(id string) (Document, error) {
 	return s.files.reload(id)
 }
@@ -117,7 +122,15 @@ func (s *AppService) Save(id, content, revision string, force bool) (SaveResult,
 func (s *AppService) OpenFolder(id string) error {
 	folder, err := s.files.folder(id)
 	if err != nil {
-		return err
+		path, ok := s.recent.pathByID(id)
+		if !ok {
+			return err
+		}
+		folder = filepath.Dir(path)
+		info, statErr := os.Stat(folder)
+		if statErr != nil || !info.IsDir() {
+			return fmt.Errorf("文件夹不可用")
+		}
 	}
 	return s.app.Env.OpenFileManager(folder, false)
 }
@@ -129,6 +142,24 @@ func (s *AppService) Rename(id, name, currentName string, openedIDs []string) (R
 	}
 	result, err := s.files.rename(id, name, openedIDs...)
 	if err == nil && s.recent != nil {
+		document := Document{ID: result.ID, Path: result.Path, Name: result.Name}
+		list, historyErr := s.recent.remember([]Document{document}, id)
+		if historyErr != nil {
+			result.RecentError = "文件已重命名，" + historyErr.Error()
+		} else {
+			result.RecentFiles = &list
+		}
+	}
+	return result, err
+}
+
+func (s *AppService) RenameRecentFile(id, name string, openedIDs []string) (RenameResult, error) {
+	path, ok := s.recent.pathByID(id)
+	if !ok {
+		return RenameResult{}, fmt.Errorf("文件不在列表中")
+	}
+	result, err := s.files.renameUnopened(path, name, openedIDs...)
+	if err == nil {
 		document := Document{ID: result.ID, Path: result.Path, Name: result.Name}
 		list, historyErr := s.recent.remember([]Document{document}, id)
 		if historyErr != nil {

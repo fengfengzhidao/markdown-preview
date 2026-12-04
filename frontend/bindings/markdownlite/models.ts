@@ -20,6 +20,7 @@ export interface RecentFile {
     "id": string;
     "path": string;
     "name": string;
+    "pinned"?: boolean;
 }
 
 export interface RecentFileList {
@@ -45,4 +46,26 @@ export interface SaveNewResult {
 export interface SaveResult {
     "revision": string;
     "conflict": boolean;
+}
+
+/**
+ * Settings holds user preferences persisted across launches.
+ */
+export interface Settings {
+    "proxyEnabled": boolean;
+    "proxyAddress": string;
+}
+
+/**
+ * UpdateInfo describes the latest GitHub release relative to the running version.
+ */
+export interface UpdateInfo {
+    "currentVersion": string;
+    "latestVersion": string;
+    "hasUpdate": boolean;
+    "notes": string;
+    "publishedAt": string;
+    "assetName": string;
+    "assetURL": string;
+    "assetSize": number;
 }

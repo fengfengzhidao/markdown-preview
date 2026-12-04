@@ -1,10 +1,15 @@
 # 墨页
 
-简约的本地 Markdown 阅读器，使用 Go、Wails v3、Vue 3 和 TypeScript，当前交付 Windows x64 桌面版。
+简约的本地 Markdown 阅读器，使用 Go、Wails v3、Vue 3 和 TypeScript，交付 Windows x64 与 macOS（Intel / Apple Silicon）桌面版。
 
 ## 下载
 
-从 [Releases](https://github.com/fengfengzhidao/markdown-preview/releases/latest) 下载 Windows x64 版本。ZIP 解压后运行 `MarkdownLite.exe`，也可以直接下载 EXE。系统需要 WebView2 Runtime，发布附件中的 `SHA256SUMS.txt` 提供文件校验值。
+从 [Releases](https://github.com/fengfengzhidao/markdown-preview/releases/latest) 下载对应平台的压缩包：
+
+- Windows x64：`MarkdownLite-windows-amd64.zip`，解压后运行 `MarkdownLite.exe`，系统需要 WebView2 Runtime。
+- macOS：`MarkdownLite-darwin-arm64.zip`（Apple Silicon）或 `MarkdownLite-darwin-amd64.zip`（Intel），解压后将 `MarkdownLite.app` 拖入“应用程序”。首次打开若被 Gatekeeper 拦截，右键选择“打开”即可（发布包未做商业签名）。
+
+发布附件中的 `SHA256SUMS.txt` 提供文件校验值。
 
 ## 使用
 
@@ -12,13 +17,13 @@
 
 墨页使用单实例运行。再次通过 EXE 打开文件时，会在已有窗口中打开对应标签并唤起窗口。重复打开同一个文件会切换到已有标签，编辑中的内容继续保留。启动过程中或保存、重命名提示显示期间收到的文件，会排队等待界面准备完成。
 
-窗口标题栏搭配书页图标，紧凑顶栏放置文件标签和原文 / 分栏 / 预览切换。拖动文件标签可以调整顺序，拖到标签栏边缘会自动滚动，按 Esc 可取消拖动。点击鼠标中键可以关闭标签，有未保存修改时会提示处理。右侧“…”菜单提供复制 Markdown、编辑锁定和黑夜模式切换，主题选择会在下次启动时恢复。
+窗口标题栏搭配书页图标，紧凑顶栏放置文件标签和原文 / 分栏 / 预览切换。拖动文件标签可以调整顺序，拖到标签栏边缘会自动滚动，按 Esc 可取消拖动。点击鼠标中键可以关闭标签，有未保存修改时会提示处理。右侧“…”菜单提供复制 Markdown、编辑锁定、黑夜模式切换和当前文章字数，主题选择会在下次启动时恢复。
 
 未打开文件时显示欢迎页，提供功能说明、使用指引、快捷键，以及打开文件和新建文档的入口。
 
-分栏宽度支持拖动调整。文件单独保留阅读位置、显示模式和编辑撤销历史。
+分栏宽度支持拖动调整。文件单独保留阅读位置和编辑撤销历史；“原文 / 分栏 / 预览”显示模式对所有文章统一生效，切换后新打开的文章也沿用该模式。标签上的“×”仅在当前文章显示，其他文章可用鼠标中键或 Ctrl+W 关闭。
 
-左侧文件列表顶部提供“新建”和“打开”操作，列表按最近打开顺序记录本地文件，点击条目可切换或重新打开文章。列表在重启后恢复，新文档首次保存、文件重命名时也会更新记录。可通过顶栏按钮折叠列表，通过条目右侧的“×”移除记录。文件路径记录保存在 `%APPDATA%\Moye\recent-files.json`。
+左侧文件列表顶部提供“新建”和“打开”操作，列表按最近打开顺序记录本地文件，点击条目可切换或重新打开文章。列表在重启后恢复，新文档首次保存、文件重命名时也会更新记录。可通过顶栏按钮折叠列表，通过条目右侧的“×”移除记录。右键条目可置顶 / 取消置顶、打开当前文件夹、复制文件路径或重命名；置顶的文件排在列表最前，重启后保留。文件路径记录保存在 `%APPDATA%\Moye\recent-files.json`。
 
 标签总宽度超出顶栏可用空间时，显示“更多文章”按钮。点击可从菜单中切换到任意已打开的文章，菜单同时显示文件名、路径、当前文章和未保存状态，支持上下方向键选择及 Enter 切换。
 
@@ -47,7 +52,7 @@
 
 ## 阅读工具
 
-文档顶部的“大纲”可展开右侧章节导航，支持折叠子章节、点击跳转和当前章节高亮。重复标题会生成独立锚点。大纲默认收起。
+文档顶部的“大纲”可展开右侧章节导航，支持折叠子章节、点击跳转和当前章节高亮。重复标题会生成独立锚点。大纲默认收起，开关对所有文章统一生效。
 
 分栏模式默认开启原文与预览的双向同步滚动，按 Markdown 正文块对应位置定位。点击“同步滚动”可关闭，单独阅读两侧内容。
 
@@ -61,7 +66,7 @@
 
 ## 开发与构建
 
-需要 Windows x64、Go 1.25+、Node.js 22.12+ 和 Wails CLI `v3.0.0-beta.19`。Go 模块指定 `go1.25.13` 工具链，Go 可按需自动下载。
+需要 Go 1.25+、Node.js 22.12+ 和 Wails CLI `v3.0.0-beta.19`。Go 模块指定 `go1.25.13` 工具链，Go 可按需自动下载。Windows 需要 WebView2 Runtime；macOS 需要 Xcode Command Line Tools。
 
 ```powershell
 git clone https://github.com/fengfengzhidao/markdown-preview.git
@@ -70,7 +75,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.19
 wails3 build
 ```
 
-构建任务安装前端依赖、生成 Go 绑定、编译前端并输出 `bin/MarkdownLite.exe`。Windows 需要 WebView2 Runtime。
+构建任务安装前端依赖、生成 Go 绑定、编译前端，并按当前平台输出可执行文件（Windows 为 `bin/MarkdownLite.exe`，macOS 为 `bin/MarkdownLite`）。`wails3 package` 会进一步打包成可分发的压缩包：Windows 生成 `bin/MarkdownLite-windows-amd64.zip`，macOS 生成 `MarkdownLite.app` 并 ad-hoc 签名后打成 `bin/MarkdownLite-darwin-<arch>.zip`。
 
 开发模式使用以下命令。
 
@@ -84,4 +89,21 @@ wails3 dev -config ./build/config.yml -port 9256
 ```powershell
 go test ./...
 go vet ./...
+```
+
+## 版本与发布
+
+版本号遵循语义化版本（当前 `v1.0.0`），递增规则：
+
+- 优化与修复：末位 +1，如 `v1.0.1`。
+- 较大更新（新增功能、向后兼容）：中间位 +1，末位归零，如 `v1.1.0`。
+- 不兼容更新：首位 +1，其余归零，如 `v2.0.0`。
+
+发布前同步更新版本常量 `frontend/src/types.ts` 的 `APP_VERSION`、`build/config.yml`、`build/windows/info.json` 与 `build/darwin/Info.plist` 中的版本号。
+
+推送 `v*` 标签会触发 `.github/workflows/release.yml`，自动在 Windows 与 macOS（Intel / Apple Silicon）上构建打包，并创建附带各平台压缩包与 `SHA256SUMS.txt` 的 GitHub Release：
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
 ```

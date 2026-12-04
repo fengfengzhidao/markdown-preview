@@ -11,10 +11,10 @@ func (s *AppService) SetDarkMode(enabled bool) {
 	borderColour := uint32(0x00e8eae8)
 	background := application.NewRGB(255, 255, 255)
 	if enabled {
-		titleColour = 0x0021251e
-		textColour = 0x00bcc5b8
-		borderColour = 0x00343b30
-		background = application.NewRGB(24, 30, 27)
+		titleColour = 0x0024211f
+		textColour = 0x00aea7a2
+		borderColour = 0x00312d2b
+		background = application.NewRGB(24, 25, 28)
 	}
 	s.window.SetBackgroundColour(background)
 	application.InvokeSync(func() {

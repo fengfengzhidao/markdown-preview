@@ -163,6 +163,26 @@ func (s *fileStore) rename(id, name string, openedIDs ...string) (RenameResult, 
 	if !ok {
 		return RenameResult{}, fmt.Errorf("文件尚未打开")
 	}
+	result, err := renameDocumentFile(path, name, openedIDs...)
+	if err != nil {
+		return RenameResult{}, err
+	}
+	delete(s.paths, id)
+	s.paths[result.ID] = result.Path
+	return result, nil
+}
+
+func (s *fileStore) renameUnopened(path, name string, openedIDs ...string) (RenameResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.paths[documentID(path)]; ok {
+		return RenameResult{}, fmt.Errorf("文件已在标签页中打开，请通过标签页重命名")
+	}
+	return renameDocumentFile(path, name, openedIDs...)
+}
+
+func renameDocumentFile(path, name string, openedIDs ...string) (RenameResult, error) {
+	id := documentID(path)
 	name, err := normalizeDocumentName(name, filepath.Ext(path))
 	if err != nil {
 		return RenameResult{}, err
@@ -189,8 +209,6 @@ func (s *fileStore) rename(id, name string, openedIDs ...string) (RenameResult, 
 			return RenameResult{}, fmt.Errorf("重命名失败，%w", err)
 		}
 	}
-	delete(s.paths, id)
-	s.paths[newID] = target
 	return RenameResult{ID: newID, Path: target, Name: name}, nil
 }
 

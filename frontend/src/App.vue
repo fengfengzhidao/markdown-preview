@@ -4,6 +4,8 @@ import { Events } from '@wailsio/runtime'
 import { AppService } from '../bindings/markdownlite'
 import DocumentPane from './components/DocumentPane.vue'
 import FileSidebar from './components/FileSidebar.vue'
+import SettingsDialog from './components/SettingsDialog.vue'
+import { APP_VERSION } from './types'
 import type { DocumentTab, OpenDocument, RecentFile, RecentFileList, ViewMode } from './types'
 
 const documents = ref<DocumentTab[]>([])
@@ -20,6 +22,10 @@ const closing = ref(false)
 const saving = reactive(new Set<string>())
 const active = computed(() => documents.value.find(document => document.id === activeID.value))
 const locked = computed(() => active.value?.locked ?? true)
+const viewMode = ref<ViewMode>('split')
+const outlineOpen = ref(false)
+const settingsOpen = ref(false)
+const wordCount = computed(() => active.value?.content.replace(/\s/g, '').length ?? 0)
 const appRoot = ref<HTMLElement>()
 const tabs = ref<HTMLElement>()
 const tabNavigation = ref<HTMLElement>()
@@ -27,11 +33,11 @@ const tabStrip = ref<HTMLElement>()
 const tabOverflow = ref<HTMLElement>()
 const hasTabOverflow = ref(false)
 const tabMenuOpen = ref(false)
-const fileContext = ref<{ document?: DocumentTab; x: number; y: number }>()
+const fileContext = ref<{ document?: DocumentTab; recent?: RecentFile; x: number; y: number }>()
 const fileContextMenu = ref<HTMLElement>()
 const renameDialog = ref<HTMLDialogElement>()
 const renameInput = ref<HTMLInputElement>()
-const renamePrompt = ref<{ document: DocumentTab; name: string; error: string }>()
+const renamePrompt = ref<{ document?: DocumentTab; recent?: RecentFile; name: string; error: string }>()
 const renaming = ref(false)
 const moreActions = ref<HTMLElement>()
 const menuOpen = ref(false)
@@ -111,7 +117,7 @@ function ingest(result: { documents: OpenDocument[] | null; errors: string[] | n
   applyRecentFiles(result.recentFiles)
   for (const document of result.documents ?? []) {
     if (!documents.value.some(existing => existing.id === document.id)) {
-      documents.value.push({ ...document, key: document.id, locked: true, savedContent: document.content, mode: 'split', generation: 0 })
+      documents.value.push({ ...document, key: document.id, locked: true, savedContent: document.content, generation: 0 })
     }
     selectTab(document.id)
   }
@@ -127,7 +133,7 @@ function newDocument() {
   const id = `new:${crypto.randomUUID()}`
   documents.value.push({
     id, key: id, path: '', name: `未命名${++newDocumentCount}.md`,
-    content: '', savedContent: '', revision: '', mode: 'split', generation: 0, locked: false,
+    content: '', savedContent: '', revision: '', generation: 0, locked: false,
   })
   selectTab(id)
 }
@@ -496,9 +502,22 @@ async function openFileContext(event: MouseEvent, document?: DocumentTab) {
   const anchor = (event.currentTarget as HTMLElement).getBoundingClientRect()
   const keyboard = event.clientX === 0 && event.clientY === 0
   fileContext.value = { document, x: keyboard ? anchor.left : event.clientX, y: keyboard ? anchor.bottom : event.clientY }
+  await positionFileContext()
+}
+
+async function openRecentContext(file: RecentFile, event: MouseEvent) {
+  if (launchBlocked.value) return
+  closeMenu()
+  closeTabMenu()
+  finishTabDrag()
+  fileContext.value = { recent: file, x: event.clientX, y: event.clientY }
+  await positionFileContext()
+}
+
+async function positionFileContext() {
   const context = fileContext.value
   await nextTick()
-  if (fileContext.value !== context || !fileContextMenu.value) return
+  if (!context || fileContext.value !== context || !fileContextMenu.value) return
   const bounds = fileContextMenu.value.getBoundingClientRect()
   context.x = Math.max(8, Math.min(context.x, window.innerWidth - bounds.width - 8))
   context.y = Math.max(8, Math.min(context.y, window.innerHeight - bounds.height - 8))
@@ -518,15 +537,39 @@ async function copyFilePath(document: DocumentTab) {
   } catch (error) { showError(error) }
 }
 
-async function beginRename(document: DocumentTab) {
+async function toggleRecentPin(file: RecentFile) {
+  closeFileContext()
+  try { applyRecentFiles(await AppService.SetRecentFilePinned(file.id, !file.pinned)) } catch (error) { showError(error) }
+}
+
+async function openRecentFolder(file: RecentFile) {
+  closeFileContext()
+  try { await AppService.OpenFolder(file.id) } catch (error) { showError(error) }
+}
+
+async function copyRecentPath(file: RecentFile) {
+  closeFileContext()
+  try {
+    await AppService.Copy(file.path)
+    notify('已复制文件路径')
+  } catch (error) { showError(error) }
+}
+
+function renameRecentFile(file: RecentFile) {
+  const opened = documents.value.find(document => document.id === file.id)
+  void beginRename(opened ? { document: opened } : { recent: file })
+}
+
+async function beginRename(target: { document?: DocumentTab; recent?: RecentFile }) {
   if (saving.size || closing.value || question.value || renamePrompt.value) return
   closeFileContext()
-  renamePrompt.value = { document, name: document.name, error: '' }
+  const name = target.document ? target.document.name : target.recent!.name
+  renamePrompt.value = { ...target, name, error: '' }
   await nextTick()
   renameDialog.value?.showModal()
   renameInput.value?.focus()
-  const extension = document.name.lastIndexOf('.')
-  renameInput.value?.setSelectionRange(0, extension > 0 ? extension : document.name.length)
+  const extension = name.lastIndexOf('.')
+  renameInput.value?.setSelectionRange(0, extension > 0 ? extension : name.length)
 }
 
 function cancelRename() {
@@ -539,21 +582,26 @@ function cancelRename() {
 async function confirmRename() {
   const prompt = renamePrompt.value
   if (!prompt || renaming.value) return
-  if (prompt.name === prompt.document.name) { cancelRename(); return }
+  const document = prompt.document
+  const currentName = document ? document.name : prompt.recent!.name
+  if (prompt.name === currentName) { cancelRename(); return }
   renaming.value = true
   prompt.error = ''
-  const document = prompt.document
-  const previousID = document.id
+  const previousID = document?.id
   try {
     const openedIDs = documents.value.filter(other => other !== document && other.path).map(other => other.id)
-    const result = await AppService.Rename(document.path ? document.id : '', prompt.name, document.name, openedIDs)
+    const result = document
+      ? await AppService.Rename(document.path ? document.id : '', prompt.name, currentName, openedIDs)
+      : await AppService.RenameRecentFile(prompt.recent!.id, prompt.name, openedIDs)
     applyRecentFiles(result.recentFiles)
-    if (document.path) {
-      document.id = result.id
-      document.path = result.path
-      if (activeID.value === previousID) selectTab(result.id)
+    if (document) {
+      if (document.path) {
+        document.id = result.id
+        document.path = result.path
+        if (activeID.value === previousID) selectTab(result.id)
+      }
+      document.name = result.name
     }
-    document.name = result.name
     renameDialog.value?.close()
     renamePrompt.value = undefined
     selectTab(activeID.value, true)
@@ -748,7 +796,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="toolbar-actions">
         <div class="view-switch" role="group" aria-label="显示模式">
-          <button v-for="mode in modes" :key="mode.value" :class="{ chosen: active?.mode === mode.value }" :aria-pressed="active?.mode === mode.value" :disabled="!active" @click="active && (active.mode = mode.value)">{{ mode.label }}</button>
+          <button v-for="mode in modes" :key="mode.value" :class="{ chosen: viewMode === mode.value }" :aria-pressed="viewMode === mode.value" :disabled="!active" @click="viewMode = mode.value">{{ mode.label }}</button>
         </div>
         <button v-if="active && (!active.path || isDirty(active))" class="save-button" title="保存 · Ctrl+S" :disabled="saving.has(active.id) || closing" @click="saveDocument(active)">{{ saving.has(active.id) ? '保存中' : '保存' }}</button>
         <div ref="moreActions" class="more-actions">
@@ -761,6 +809,7 @@ onBeforeUnmount(() => {
             <button class="menu-theme" role="menuitemcheckbox" :aria-checked="darkMode" :disabled="closing || changingTheme" @click="toggleDarkMode">
               <span>黑夜模式</span><span class="switch-track" :class="{ on: darkMode }" aria-hidden="true"><span /></span>
             </button>
+            <div class="menu-wordcount"><span>文章字数</span><span class="menu-wordcount-value">{{ active ? wordCount.toLocaleString() : '—' }}</span></div>
           </div>
         </div>
       </div>
@@ -772,12 +821,12 @@ onBeforeUnmount(() => {
     </template>
 
     <div class="workspace">
-      <FileSidebar v-if="sidebarOpen" :files="recentFiles.files ?? []" :active-id="activeID" :busy="launchBlocked" @create="newDocument" @pick="pickFiles" @open="openRecentFile" @remove="removeRecentFile" />
+      <FileSidebar v-if="sidebarOpen" :files="recentFiles.files ?? []" :active-id="activeID" :busy="launchBlocked" @create="newDocument" @pick="pickFiles" @open="openRecentFile" @remove="removeRecentFile" @context="openRecentContext" @settings="settingsOpen = true" />
       <div class="content-area">
         <div v-if="!documents.length" class="empty-state">
           <section class="welcome" aria-labelledby="welcome-title">
             <header class="welcome-header">
-              <h1 id="welcome-title">墨页</h1>
+              <h1 id="welcome-title">墨页<span class="welcome-version">{{ APP_VERSION }}</span></h1>
               <p class="welcome-lead">本地 Markdown 阅读与编辑工具</p>
               <p class="welcome-description">阅读项目说明、技术文档和本地笔记，也可以新建文档、编辑文章。</p>
               <div class="welcome-actions">
@@ -819,11 +868,15 @@ onBeforeUnmount(() => {
           v-show="document.id === activeID"
           :key="document.key"
           :document="document"
+          :mode="viewMode"
+          :outline-open="outlineOpen"
           :locked="document.locked || closing"
           :dark="darkMode"
           :active="document.id === activeID"
           :save-document="saveDocument"
           @change="changeContent"
+          @mode="viewMode = $event"
+          @outline="outlineOpen = $event"
           @error="showError"
         />
       </div>
@@ -842,11 +895,17 @@ onBeforeUnmount(() => {
       <button v-if="notificationError" aria-label="关闭提示" @click="notification = ''">×</button>
     </div>
 
-    <div v-if="fileContext" ref="fileContextMenu" class="action-menu tab-context-menu" role="menu" :aria-label="fileContext.document ? '文件操作' : '标签栏操作'" :style="{ left: `${fileContext.x}px`, top: `${fileContext.y}px` }" @keydown="onMenuKeydown">
+    <div v-if="fileContext" ref="fileContextMenu" class="action-menu tab-context-menu" role="menu" :aria-label="fileContext.document ? '文件操作' : fileContext.recent ? '文件列表操作' : '标签栏操作'" :style="{ left: `${fileContext.x}px`, top: `${fileContext.y}px` }" @keydown="onMenuKeydown">
       <template v-if="fileContext.document">
         <button role="menuitem" :disabled="!fileContext.document.path" @click="openFileFolder(fileContext.document)">打开当前文件夹</button>
         <button role="menuitem" :disabled="!fileContext.document.path" @click="copyFilePath(fileContext.document)">复制文件路径</button>
-        <button role="menuitem" :disabled="saving.size > 0" @click="beginRename(fileContext.document)">重命名</button>
+        <button role="menuitem" :disabled="saving.size > 0" @click="beginRename({ document: fileContext.document })">重命名</button>
+      </template>
+      <template v-else-if="fileContext.recent">
+        <button role="menuitem" @click="toggleRecentPin(fileContext.recent)">{{ fileContext.recent.pinned ? '取消置顶' : '置顶' }}</button>
+        <button role="menuitem" @click="openRecentFolder(fileContext.recent)">打开当前文件夹</button>
+        <button role="menuitem" @click="copyRecentPath(fileContext.recent)">复制文件路径</button>
+        <button role="menuitem" :disabled="saving.size > 0" @click="renameRecentFile(fileContext.recent)">重命名</button>
       </template>
       <template v-else>
         <button role="menuitem" :disabled="!documents.length || saving.size > 0 || launchBlocked" @click="closeAllTabs">清空所有</button>
@@ -885,5 +944,7 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </dialog>
+
+    <SettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
   </main>
 </template>

@@ -13,5 +13,7 @@ export type {
     RecentFileList,
     RenameResult,
     SaveNewResult,
-    SaveResult
+    SaveResult,
+    Settings,
+    UpdateInfo
 } from "./models.js";

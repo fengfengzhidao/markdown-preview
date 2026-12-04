@@ -30,7 +30,7 @@ function toggle(id: string) {
     <nav aria-label="章节导航">
       <p v-if="!headings.length" class="outline-empty">文档中的标题会显示在这里</p>
       <div v-for="heading in visible" :key="heading.id" class="outline-row" :style="{ paddingLeft: `${8 + (heading.level - minimumLevel) * 12}px` }">
-        <button v-if="hasChildren(heading)" class="outline-fold" :aria-label="`${collapsed.has(heading.id) ? '展开' : '折叠'} ${heading.title}`" :aria-expanded="!collapsed.has(heading.id)" @click="toggle(heading.id)">{{ collapsed.has(heading.id) ? '›' : '⌄' }}</button>
+        <button v-if="hasChildren(heading)" class="outline-fold" :aria-label="`${collapsed.has(heading.id) ? '展开' : '折叠'} ${heading.title}`" :aria-expanded="!collapsed.has(heading.id)" @click="toggle(heading.id)">{{ collapsed.has(heading.id) ? '▸' : '▾' }}</button>
         <span v-else class="outline-fold-space" />
         <button class="outline-link" :class="{ current: current === heading.id }" :aria-current="current === heading.id ? 'location' : undefined" :title="heading.title" @click="$emit('navigate', heading)">{{ heading.title }}</button>
       </div>

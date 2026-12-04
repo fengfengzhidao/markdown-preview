@@ -16,7 +16,7 @@ var assets embed.FS
 var appIcon []byte
 
 func main() {
-	service := &AppService{files: newFileStore(), recent: &recentFileStore{}}
+	service := &AppService{files: newFileStore(), recent: &recentFileStore{}, settings: &settingsStore{}}
 	titleBarColour := uint32(0x00fbfcfc)
 	titleTextColour := uint32(0x006e776a)
 	borderColour := uint32(0x00e8eae8)

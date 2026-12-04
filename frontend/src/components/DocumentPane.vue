@@ -12,18 +12,17 @@ import { renderMarkdown } from '../markdown'
 import type { MarkdownHeading } from '../markdown'
 import { clearPreviewSearch, highlightPreviewSearch } from '../previewSearch'
 import type { PreviewMatch } from '../previewSearch'
-import type { DocumentTab } from '../types'
+import type { DocumentTab, ViewMode } from '../types'
 import OutlinePanel from './OutlinePanel.vue'
 import ImageViewer from './ImageViewer.vue'
 
-const props = defineProps<{ document: DocumentTab; locked: boolean; active: boolean; dark: boolean; saveDocument: (document: DocumentTab) => Promise<boolean> }>()
-const emit = defineEmits<{ change: [id: string, content: string]; error: [message: string] }>()
+const props = defineProps<{ document: DocumentTab; mode: ViewMode; outlineOpen: boolean; locked: boolean; active: boolean; dark: boolean; saveDocument: (document: DocumentTab) => Promise<boolean> }>()
+const emit = defineEmits<{ change: [id: string, content: string]; mode: [mode: ViewMode]; outline: [open: boolean]; error: [message: string] }>()
 const editorHost = ref<HTMLElement>()
 const preview = ref<HTMLElement>()
 const container = ref<HTMLElement>()
 const article = ref<HTMLElement>()
 const searchInput = ref<HTMLInputElement>()
-const outlineOpen = ref(false)
 const syncScroll = ref(true)
 const currentHeading = ref('')
 const searchOpen = ref(false)
@@ -147,7 +146,7 @@ watch(() => props.document.generation, () => {
   renderedContent.value = props.document.content
 })
 
-watch(() => [props.active, props.document.mode], async () => {
+watch(() => [props.active, props.mode], async () => {
   await nextTick()
   editor?.requestMeasure()
   if (props.active) scheduleLayout()
@@ -165,14 +164,14 @@ watch([searchQuery, caseSensitive], () => {
   searchTimer = setTimeout(() => refreshSearch(true), 100)
 })
 
-watch([outlineOpen, searchOpen], async () => {
+watch([() => props.outlineOpen, searchOpen], async () => {
   await nextTick()
   editor?.requestMeasure()
   scheduleLayout()
 })
 
 function measurePreview() {
-  if (!preview.value || !article.value || !props.active || props.document.mode === 'source') return
+  if (!preview.value || !article.value || !props.active || props.mode === 'source') return
   const top = preview.value.getBoundingClientRect().top
   const byLine = new Map<number, number>([[0, 0]])
   for (const element of Array.from(article.value.querySelectorAll<HTMLElement>('[data-source-line]'))) {
@@ -225,7 +224,7 @@ function scrollSourceToLine(line: number) {
 }
 
 function updateCurrentHeading() {
-  if (props.document.mode === 'source') {
+  if (props.mode === 'source') {
     const line = sourceLineAtTop()
     currentHeading.value = rendered.value.headings.findLast(heading => heading.line <= line)?.id ?? rendered.value.headings[0]?.id ?? ''
     return
@@ -240,7 +239,7 @@ function scheduleScroll(side: 'source' | 'preview') {
   if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame)
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = undefined
-    if (syncScroll.value && props.document.mode === 'split' && editor && preview.value) {
+    if (syncScroll.value && props.mode === 'split' && editor && preview.value) {
       const source = editor.scrollDOM
       const target = preview.value
       if (side === 'source') {
@@ -270,7 +269,7 @@ function navigate(heading: MarkdownHeading) {
   scrollLeader = 'navigation'
   const element = article.value?.querySelector<HTMLElement>(`[data-heading-id="${CSS.escape(heading.id)}"]`)
   if (preview.value && element) preview.value.scrollTop += element.getBoundingClientRect().top - preview.value.getBoundingClientRect().top - 16
-  if (editor && props.document.mode !== 'preview') {
+  if (editor && props.mode !== 'preview') {
     const line = editor.state.doc.line(Math.min(editor.state.doc.lines, heading.line + 1))
     editor.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 16 }) })
   }
@@ -300,7 +299,7 @@ function selectMatch(jump: boolean) {
   preview.value.scrollTop += rect.top - bounds.top - preview.value.clientHeight / 3
   const code = mark.closest('pre')
   if (code) code.scrollLeft += rect.left - code.getBoundingClientRect().left - 24
-  if (syncScroll.value && props.document.mode === 'split') scrollSourceToLine(match.line)
+  if (syncScroll.value && props.mode === 'split') scrollSourceToLine(match.line)
   updateCurrentHeading()
 }
 
@@ -311,7 +310,7 @@ function moveMatch(direction: number) {
 }
 
 async function openSearch() {
-  if (props.document.mode === 'source') props.document.mode = 'split'
+  if (props.mode === 'source') emit('mode', 'split')
   searchOpen.value = true
   await nextTick()
   refreshSearch(false)
@@ -467,8 +466,8 @@ onBeforeUnmount(() => {
 <template>
   <section class="document-pane" :class="{ resizing }" :aria-label="document.name">
     <div class="document-tools" role="toolbar" aria-label="阅读工具">
-      <button :class="{ chosen: outlineOpen }" :aria-pressed="outlineOpen" @click="outlineOpen = !outlineOpen">大纲</button>
-      <button :class="{ chosen: syncScroll }" :aria-pressed="syncScroll" :disabled="document.mode !== 'split'" title="原文与预览双向同步滚动" @click="toggleSync">同步滚动</button>
+      <button :class="{ chosen: outlineOpen }" :aria-pressed="outlineOpen" @click="$emit('outline', !outlineOpen)">大纲</button>
+      <button :class="{ chosen: syncScroll }" :aria-pressed="syncScroll" :disabled="mode !== 'split'" title="原文与预览双向同步滚动" @click="toggleSync">同步滚动</button>
       <button :class="{ chosen: searchOpen }" :aria-expanded="searchOpen" title="搜索预览 · Ctrl+Shift+F" @click="openSearch">搜索预览</button>
       <span v-if="pastingImage" class="image-paste-status" role="status">正在保存图片…</span>
     </div>
@@ -483,16 +482,16 @@ onBeforeUnmount(() => {
     <div class="document-layout">
       <div ref="container" class="document-content">
         <div
-          v-show="document.mode !== 'preview'"
+          v-show="mode !== 'preview'"
           ref="editorHost"
           class="source-pane"
-          :style="{ width: document.mode === 'split' ? `${ratio}%` : '100%' }"
+          :style="{ width: mode === 'split' ? `${ratio}%` : '100%' }"
           @wheel.passive="scrollLeader = 'source'"
           @pointerdown="scrollLeader = 'source'"
           @keydown="scrollLeader = 'source'"
         />
         <div
-          v-show="document.mode === 'split'"
+          v-show="mode === 'split'"
           class="resize-handle"
           role="separator"
           tabindex="0"
@@ -508,7 +507,7 @@ onBeforeUnmount(() => {
           @keydown="resizeByKey"
         />
         <div
-          v-show="document.mode !== 'source'"
+          v-show="mode !== 'source'"
           ref="preview"
           class="preview-pane"
           tabindex="0"
@@ -523,7 +522,7 @@ onBeforeUnmount(() => {
           <article ref="article" class="markdown-body" v-html="rendered.html" />
         </div>
       </div>
-      <OutlinePanel v-if="outlineOpen" :headings="rendered.headings" :current="currentHeading" @navigate="navigate" @close="outlineOpen = false" />
+      <OutlinePanel v-if="outlineOpen" :headings="rendered.headings" :current="currentHeading" @navigate="navigate" @close="$emit('outline', false)" />
     </div>
     <ImageViewer :image="selectedImage" @close="selectedImage = undefined" />
   </section>

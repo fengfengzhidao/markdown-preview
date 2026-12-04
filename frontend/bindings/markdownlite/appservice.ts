@@ -9,6 +9,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function CheckUpdate(): $CancellablePromise<$models.UpdateInfo> {
+    return $Call.ByID(3935949939);
+}
+
 export function Close(): $CancellablePromise<void> {
     return $Call.ByID(2836621974);
 }
@@ -17,8 +21,21 @@ export function Copy(content: string): $CancellablePromise<void> {
     return $Call.ByID(958228695, content);
 }
 
+/**
+ * DownloadAndInstallUpdate fetches the platform package and schedules a restart
+ * that swaps in the new build. The RPC returns before the app closes so the UI
+ * can show a farewell notice.
+ */
+export function DownloadAndInstallUpdate(): $CancellablePromise<void> {
+    return $Call.ByID(1278216179);
+}
+
 export function ForgetRecentFile(id: string): $CancellablePromise<$models.RecentFileList> {
     return $Call.ByID(1027383678, id);
+}
+
+export function GetSettings(): $CancellablePromise<$models.Settings> {
+    return $Call.ByID(3018893939);
 }
 
 export function OpenFiles(paths: string[] | null): $CancellablePromise<$models.OpenResult> {
@@ -57,6 +74,10 @@ export function Rename(id: string, name: string, currentName: string, openedIDs:
     return $Call.ByID(2637606580, id, name, currentName, openedIDs);
 }
 
+export function RenameRecentFile(id: string, name: string, openedIDs: string[] | null): $CancellablePromise<$models.RenameResult> {
+    return $Call.ByID(271790705, id, name, openedIDs);
+}
+
 export function Save(id: string, content: string, revision: string, force: boolean): $CancellablePromise<$models.SaveResult> {
     return $Call.ByID(575716055, id, content, revision, force);
 }
@@ -69,10 +90,22 @@ export function SaveNew(path: string, content: string, revision: string, force: 
     return $Call.ByID(944654999, path, content, revision, force);
 }
 
+export function SaveProxySettings(enabled: boolean, address: string): $CancellablePromise<$models.Settings> {
+    return $Call.ByID(627365964, enabled, address);
+}
+
 export function SetDarkMode(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(2030637757, enabled);
 }
 
+export function SetRecentFilePinned(id: string, pinned: boolean): $CancellablePromise<$models.RecentFileList> {
+    return $Call.ByID(1663311073, id, pinned);
+}
+
 export function TakeLaunchFiles(): $CancellablePromise<$models.OpenResult> {
     return $Call.ByID(1597180589);
+}
+
+export function TestGitHubConnection(): $CancellablePromise<string> {
+    return $Call.ByID(2209773229);
 }

@@ -11,9 +11,10 @@ import (
 )
 
 type RecentFile struct {
-	ID   string `json:"id"`
-	Path string `json:"path"`
-	Name string `json:"name"`
+	ID     string `json:"id"`
+	Path   string `json:"path"`
+	Name   string `json:"name"`
+	Pinned bool   `json:"pinned,omitempty"`
 }
 
 type RecentFileList struct {
@@ -66,10 +67,19 @@ func normalizeRecentFiles(files []RecentFile) []RecentFile {
 		path := filepath.Clean(file.Path)
 		id := documentID(path)
 		if !seen[id] {
-			result = append(result, RecentFile{ID: id, Path: path, Name: filepath.Base(path)})
+			result = append(result, RecentFile{ID: id, Path: path, Name: filepath.Base(path), Pinned: file.Pinned})
 			seen[id] = true
 		}
 	}
+	slices.SortStableFunc(result, func(first, second RecentFile) int {
+		if first.Pinned == second.Pinned {
+			return 0
+		}
+		if first.Pinned {
+			return -1
+		}
+		return 1
+	})
 	return result
 }
 
@@ -114,7 +124,14 @@ func (s *recentFileStore) remember(documents []Document, previousID string) (Rec
 	files := make([]RecentFile, 0, len(documents)+len(s.state.Files))
 	for index := len(documents) - 1; index >= 0; index-- {
 		document := documents[index]
-		files = append(files, RecentFile{ID: document.ID, Path: document.Path, Name: document.Name})
+		pinned := false
+		for _, file := range s.state.Files {
+			if file.ID == previousID || file.ID == document.ID {
+				pinned = file.Pinned
+				break
+			}
+		}
+		files = append(files, RecentFile{ID: document.ID, Path: document.Path, Name: document.Name, Pinned: pinned})
 	}
 	for _, file := range s.state.Files {
 		if file.ID != previousID {
@@ -134,6 +151,61 @@ func (s *recentFileStore) remove(id string) (RecentFileList, error) {
 	for _, file := range s.state.Files {
 		if file.ID != id {
 			files = append(files, file)
+		}
+	}
+	return s.saveLocked(files)
+}
+
+func (s *recentFileStore) pathByID(id string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.loadLocked(); err != nil {
+		return "", false
+	}
+	for _, file := range s.state.Files {
+		if file.ID == id {
+			return file.Path, true
+		}
+	}
+	return "", false
+}
+
+func (s *recentFileStore) setPinned(id string, pinned bool) (RecentFileList, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.loadLocked(); err != nil {
+		return RecentFileList{}, err
+	}
+	var target RecentFile
+	found := false
+	rest := make([]RecentFile, 0, len(s.state.Files))
+	for _, file := range s.state.Files {
+		if file.ID == id {
+			target = file
+			found = true
+			continue
+		}
+		rest = append(rest, file)
+	}
+	if !found {
+		return RecentFileList{}, fmt.Errorf("文件不在列表中")
+	}
+	target.Pinned = pinned
+	files := make([]RecentFile, 0, len(rest)+1)
+	if pinned {
+		files = append(files, target)
+		files = append(files, rest...)
+	} else {
+		for _, file := range rest {
+			if file.Pinned {
+				files = append(files, file)
+			}
+		}
+		files = append(files, target)
+		for _, file := range rest {
+			if !file.Pinned {
+				files = append(files, file)
+			}
 		}
 	}
 	return s.saveLocked(files)
