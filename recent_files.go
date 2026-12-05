@@ -121,22 +121,35 @@ func (s *recentFileStore) remember(documents []Document, previousID string) (Rec
 	if err := s.loadLocked(); err != nil {
 		return RecentFileList{}, err
 	}
-	files := make([]RecentFile, 0, len(documents)+len(s.state.Files))
-	for index := len(documents) - 1; index >= 0; index-- {
-		document := documents[index]
-		pinned := false
-		for _, file := range s.state.Files {
-			if file.ID == previousID || file.ID == document.ID {
-				pinned = file.Pinned
+	// Keep existing entries in place so clicking a file never reshuffles the
+	// list; only genuinely new files are inserted at the front.
+	files := append([]RecentFile{}, s.state.Files...)
+	var added []RecentFile
+	for _, document := range documents {
+		index := -1
+		for i, file := range files {
+			if file.ID == document.ID {
+				index = i
 				break
 			}
 		}
-		files = append(files, RecentFile{ID: document.ID, Path: document.Path, Name: document.Name, Pinned: pinned})
-	}
-	for _, file := range s.state.Files {
-		if file.ID != previousID {
-			files = append(files, file)
+		if index < 0 && previousID != "" {
+			for i, file := range files {
+				if file.ID == previousID {
+					index = i
+					break
+				}
+			}
+			previousID = ""
 		}
+		if index >= 0 {
+			files[index] = RecentFile{ID: document.ID, Path: document.Path, Name: document.Name, Pinned: files[index].Pinned}
+		} else {
+			added = append(added, RecentFile{ID: document.ID, Path: document.Path, Name: document.Name})
+		}
+	}
+	for index := len(added) - 1; index >= 0; index-- {
+		files = append([]RecentFile{added[index]}, files...)
 	}
 	return s.saveLocked(normalizeRecentFiles(files))
 }

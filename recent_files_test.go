@@ -9,14 +9,14 @@ import (
 	"testing"
 )
 
-func TestRecentFilesPersistMetadataAndMoveRepeatedFileToFront(t *testing.T) {
+func TestRecentFilesPersistMetadataAndKeepStableOrder(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "settings", "recent-files.json")
 	store := &recentFileStore{path: path}
 	first := Document{Path: filepath.Join(directory, "项目一", "README.md"), Content: "private markdown body"}
 	second := Document{Path: filepath.Join(directory, "项目二", "README.md")}
 	list, err := store.remember([]Document{first, second}, "")
-	if err != nil || len(list.Files) != 2 || list.Files[0].Path != second.Path || list.Revision != 1 {
+	if err != nil || len(list.Files) != 2 || list.Files[0].Path != first.Path || list.Revision != 1 {
 		t.Fatalf("unexpected recent files: %+v, %v", list, err)
 	}
 	list.Files[0].Name = "modified snapshot"
@@ -25,16 +25,17 @@ func TestRecentFilesPersistMetadataAndMoveRepeatedFileToFront(t *testing.T) {
 		t.Fatalf("history was not restored correctly: %+v, %v", loaded, err)
 	}
 	updated, err := store.remember([]Document{first}, "")
-	if err != nil || len(updated.Files) != 2 || updated.Files[0].Path != first.Path || updated.Revision != 2 {
-		t.Fatalf("repeat did not update recency: %+v, %v", updated, err)
+	if err != nil || len(updated.Files) != 2 || updated.Files[0].Path != first.Path || updated.Files[1].Path != second.Path || updated.Revision != 1 {
+		t.Fatalf("repeat reshuffled the list: %+v, %v", updated, err)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil || bytes.Contains(data, []byte(first.Content)) {
 		t.Fatalf("unexpected history payload: %v", err)
 	}
-	unchanged, err := store.remember([]Document{first}, "")
-	if err != nil || unchanged.Revision != updated.Revision {
-		t.Fatalf("identical history changed its revision: %+v, %v", unchanged, err)
+	third := Document{Path: filepath.Join(directory, "项目三", "README.md")}
+	added, err := store.remember([]Document{third}, "")
+	if err != nil || len(added.Files) != 3 || added.Files[0].Path != third.Path || added.Revision != 2 {
+		t.Fatalf("new file not inserted at front: %+v, %v", added, err)
 	}
 }
 

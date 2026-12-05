@@ -89,7 +89,7 @@ function selectTab(id: string, focus = false) {
 }
 
 function applyRecentFiles(list?: RecentFileList | null) {
-  if (list && list.revision >= recentFiles.value.revision) recentFiles.value = list
+  if (list && list.revision > recentFiles.value.revision) recentFiles.value = list
 }
 
 function toggleSidebar() {
@@ -945,6 +945,6 @@ onBeforeUnmount(() => {
       </template>
     </dialog>
 
-    <SettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
+    <SettingsDialog v-if="settingsOpen" :dark="darkMode" @toggle-theme="toggleDarkMode" @close="settingsOpen = false" />
   </main>
 </template>

@@ -4,8 +4,10 @@ import { AppService } from '../../bindings/markdownlite'
 import { APP_VERSION } from '../types'
 import type { UpdateInfo } from '../types'
 
-const emit = defineEmits<{ close: [] }>()
+defineProps<{ dark: boolean }>()
+const emit = defineEmits<{ close: []; toggleTheme: [] }>()
 const dialog = ref<HTMLDialogElement>()
+const section = ref<'update' | 'proxy' | 'appearance'>('update')
 
 const proxyEnabled = ref(false)
 const proxyAddress = ref('')
@@ -115,12 +117,18 @@ async function installUpdate() {
       <button aria-label="关闭设置" title="关闭" @click="close">×</button>
     </header>
 
-    <div class="settings-body">
-      <section class="settings-card" aria-labelledby="settings-update-title">
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="设置分类">
+        <button :class="{ active: section === 'update' }" @click="section = 'update'">软件更新</button>
+        <button :class="{ active: section === 'proxy' }" @click="section = 'proxy'">网络代理</button>
+        <button :class="{ active: section === 'appearance' }" @click="section = 'appearance'">外观</button>
+      </nav>
+      <div class="settings-content">
+      <section v-if="section === 'update'" class="settings-card" aria-labelledby="settings-update-title">
         <h3 id="settings-update-title">软件更新</h3>
         <div class="update-row">
           <div class="update-status">
-            <strong>当前版本 v{{ APP_VERSION }}</strong>
+            <strong>当前版本 {{ APP_VERSION }}</strong>
             <span v-if="installing" class="update-hint">{{ installMessage }}</span>
             <span v-else-if="updateError" class="update-hint error">{{ updateError }}</span>
             <span v-else-if="update && update.hasUpdate" class="update-hint accent">发现新版本 v{{ update.latestVersion }}</span>
@@ -139,7 +147,7 @@ async function installUpdate() {
         </template>
       </section>
 
-      <section class="settings-card" aria-labelledby="settings-proxy-title">
+      <section v-if="section === 'proxy'" class="settings-card" aria-labelledby="settings-proxy-title">
         <h3 id="settings-proxy-title">网络代理</h3>
         <p class="settings-description">配置 HTTP / HTTPS / SOCKS5 代理，用于加速从 GitHub 检查更新与下载安装包。</p>
         <div class="proxy-toggle">
@@ -161,6 +169,16 @@ async function installUpdate() {
           <span v-if="testMessage" class="proxy-message" :class="{ error: testError }">{{ testMessage }}</span>
         </div>
       </section>
+
+      <section v-if="section === 'appearance'" class="settings-card" aria-labelledby="settings-appearance-title">
+        <h3 id="settings-appearance-title">外观</h3>
+        <p class="settings-description">切换浅色 / 黑夜主题，选择会在下次启动时恢复。</p>
+        <div class="proxy-toggle">
+          <span>黑夜模式</span>
+          <button class="switch-track" :class="{ on: dark }" role="switch" :aria-checked="dark" :aria-label="dark ? '切换为浅色模式' : '切换为黑夜模式'" @click="$emit('toggleTheme')"><span /></button>
+        </div>
+      </section>
+      </div>
     </div>
   </dialog>
 </template>
