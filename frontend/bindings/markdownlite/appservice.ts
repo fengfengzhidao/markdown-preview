@@ -94,6 +94,10 @@ export function SaveProxySettings(enabled: boolean, address: string): $Cancellab
     return $Call.ByID(627365964, enabled, address);
 }
 
+/**
+ * SetDarkMode switches the window background and the native chrome theme.
+ * It is defined cross-platform so generated bindings expose it on every OS.
+ */
 export function SetDarkMode(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(2030637757, enabled);
 }

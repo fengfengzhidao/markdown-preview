@@ -6,7 +6,7 @@ info:
   productIdentifier: com.fengfengzhidao.markdownlite
   description: 简约的本地 Markdown 阅读器
   copyright: © 2026 fengfengzhidao
-  version: 1.0.0
+  version: 1.0.1
 
 dev_mode:
   root_path: .
