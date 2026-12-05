@@ -54,6 +54,12 @@ export interface SaveResult {
 export interface Settings {
     "proxyEnabled": boolean;
     "proxyAddress": string;
+
+    /**
+     * ShortcutOptOut records that the user removed the Start Menu shortcut and
+     * does not want it recreated on launch.
+     */
+    "shortcutOptOut"?: boolean;
 }
 
 /**

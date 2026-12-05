@@ -7,7 +7,7 @@ import type { UpdateInfo } from '../types'
 defineProps<{ dark: boolean }>()
 const emit = defineEmits<{ close: []; toggleTheme: [] }>()
 const dialog = ref<HTMLDialogElement>()
-const section = ref<'update' | 'proxy' | 'appearance'>('update')
+const section = ref<'update' | 'proxy' | 'appearance' | 'general'>('update')
 
 const proxyEnabled = ref(false)
 const proxyAddress = ref('')
@@ -24,6 +24,10 @@ const installMessage = ref('')
 const testing = ref(false)
 const testMessage = ref('')
 const testError = ref(false)
+
+const shortcutExists = ref(false)
+const shortcutBusy = ref(false)
+const shortcutMessage = ref('')
 
 const presets = [
   { label: 'Clash Verge (7897)', address: 'http://127.0.0.1:7897' },
@@ -43,6 +47,7 @@ onMounted(async () => {
     proxyEnabled.value = settings.proxyEnabled
     proxyAddress.value = settings.proxyAddress
   } catch { /* Keep defaults when settings are unavailable. */ }
+  try { shortcutExists.value = await AppService.HasStartMenuShortcut() } catch { /* Ignore when unsupported. */ }
 })
 
 function close() {
@@ -108,6 +113,38 @@ async function installUpdate() {
     installing.value = false
   }
 }
+
+async function refreshShortcut() {
+  try { shortcutExists.value = await AppService.HasStartMenuShortcut() } catch { /* Ignore when unsupported. */ }
+}
+
+async function createShortcut() {
+  shortcutBusy.value = true
+  shortcutMessage.value = ''
+  try {
+    await AppService.CreateStartMenuShortcut()
+    shortcutMessage.value = '已创建，开始菜单搜索“墨页”即可启动'
+  } catch (error) {
+    shortcutMessage.value = message(error)
+  } finally {
+    shortcutBusy.value = false
+    await refreshShortcut()
+  }
+}
+
+async function removeShortcut() {
+  shortcutBusy.value = true
+  shortcutMessage.value = ''
+  try {
+    await AppService.RemoveStartMenuShortcut()
+    shortcutMessage.value = '已移除，启动时不再自动创建'
+  } catch (error) {
+    shortcutMessage.value = message(error)
+  } finally {
+    shortcutBusy.value = false
+    await refreshShortcut()
+  }
+}
 </script>
 
 <template>
@@ -122,6 +159,7 @@ async function installUpdate() {
         <button :class="{ active: section === 'update' }" @click="section = 'update'">软件更新</button>
         <button :class="{ active: section === 'proxy' }" @click="section = 'proxy'">网络代理</button>
         <button :class="{ active: section === 'appearance' }" @click="section = 'appearance'">外观</button>
+        <button :class="{ active: section === 'general' }" @click="section = 'general'">通用</button>
       </nav>
       <div class="settings-content">
       <section v-if="section === 'update'" class="settings-card" aria-labelledby="settings-update-title">
@@ -177,6 +215,22 @@ async function installUpdate() {
           <span>黑夜模式</span>
           <button class="switch-track" :class="{ on: dark }" role="switch" :aria-checked="dark" :aria-label="dark ? '切换为浅色模式' : '切换为黑夜模式'" @click="$emit('toggleTheme')"><span /></button>
         </div>
+      </section>
+
+      <section v-if="section === 'general'" class="settings-card" aria-labelledby="settings-general-title">
+        <h3 id="settings-general-title">通用</h3>
+        <p class="settings-description">开始菜单快捷方式让 Windows 搜索能找到“墨页”。默认启动时自动保持快捷方式存在。</p>
+        <div class="update-row">
+          <div class="update-status">
+            <strong>开始菜单快捷方式</strong>
+            <span class="update-hint">{{ shortcutExists ? '已创建' : '未创建' }}</span>
+          </div>
+          <div class="shortcut-actions">
+            <button class="settings-button" :disabled="shortcutBusy" @click="createShortcut">{{ shortcutExists ? '更新' : '创建' }}</button>
+            <button class="settings-button" :disabled="shortcutBusy || !shortcutExists" @click="removeShortcut">移除</button>
+          </div>
+        </div>
+        <p v-if="shortcutMessage" class="proxy-message">{{ shortcutMessage }}</p>
       </section>
       </div>
     </div>

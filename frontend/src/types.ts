@@ -1,6 +1,6 @@
 export type ViewMode = 'source' | 'split' | 'preview'
 
-export const APP_VERSION = 'v1.0.2'
+export const APP_VERSION = 'v1.1.0'
 
 export interface OpenDocument {
   id: string

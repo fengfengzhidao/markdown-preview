@@ -13,6 +13,9 @@ import (
 type Settings struct {
 	ProxyEnabled bool   `json:"proxyEnabled"`
 	ProxyAddress string `json:"proxyAddress"`
+	// ShortcutOptOut records that the user removed the Start Menu shortcut and
+	// does not want it recreated on launch.
+	ShortcutOptOut bool `json:"shortcutOptOut,omitempty"`
 }
 
 type settingsStore struct {
@@ -64,7 +67,24 @@ func (s *settingsStore) saveProxy(enabled bool, address string) (Settings, error
 	if err := s.loadLocked(); err != nil {
 		return Settings{}, err
 	}
-	next := Settings{ProxyEnabled: enabled, ProxyAddress: strings.TrimSpace(address)}
+	next := s.state
+	next.ProxyEnabled = enabled
+	next.ProxyAddress = strings.TrimSpace(address)
+	return s.saveLocked(next)
+}
+
+func (s *settingsStore) setShortcutOptOut(optOut bool) (Settings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.loadLocked(); err != nil {
+		return Settings{}, err
+	}
+	next := s.state
+	next.ShortcutOptOut = optOut
+	return s.saveLocked(next)
+}
+
+func (s *settingsStore) saveLocked(next Settings) (Settings, error) {
 	if next == s.state {
 		return s.state, nil
 	}

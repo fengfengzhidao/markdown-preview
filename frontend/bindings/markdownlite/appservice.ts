@@ -22,6 +22,14 @@ export function Copy(content: string): $CancellablePromise<void> {
 }
 
 /**
+ * CreateStartMenuShortcut creates or refreshes the Start Menu shortcut and
+ * re-enables automatic maintenance on launch.
+ */
+export function CreateStartMenuShortcut(): $CancellablePromise<void> {
+    return $Call.ByID(3380229503);
+}
+
+/**
  * DownloadAndInstallUpdate fetches the platform package and schedules a restart
  * that swaps in the new build. The RPC returns before the app closes so the UI
  * can show a farewell notice.
@@ -36,6 +44,10 @@ export function ForgetRecentFile(id: string): $CancellablePromise<$models.Recent
 
 export function GetSettings(): $CancellablePromise<$models.Settings> {
     return $Call.ByID(3018893939);
+}
+
+export function HasStartMenuShortcut(): $CancellablePromise<boolean> {
+    return $Call.ByID(3371169771);
 }
 
 export function OpenFiles(paths: string[] | null): $CancellablePromise<$models.OpenResult> {
@@ -68,6 +80,13 @@ export function RecentFiles(): $CancellablePromise<$models.RecentFileList> {
 
 export function Reload(id: string): $CancellablePromise<$models.Document> {
     return $Call.ByID(1799551279, id);
+}
+
+/**
+ * RemoveStartMenuShortcut deletes the shortcut and stops recreating it.
+ */
+export function RemoveStartMenuShortcut(): $CancellablePromise<void> {
+    return $Call.ByID(638319823);
 }
 
 export function Rename(id: string, name: string, currentName: string, openedIDs: string[] | null): $CancellablePromise<$models.RenameResult> {

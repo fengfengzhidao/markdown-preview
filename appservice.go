@@ -25,6 +25,7 @@ type AppService struct {
 
 func (s *AppService) Ready() OpenResult {
 	s.ready.Store(true)
+	go s.ensureStartMenuShortcut()
 	return s.openDocuments(os.Args[1:])
 }
 
